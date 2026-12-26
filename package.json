@@ -16,6 +16,7 @@
   "dependencies": {
     "autoprefixer": "^10.7.1",
     "axios": "^1.23.0",
+    "barcode-detector": "^3.2.6",
     "idb": "^8.0.4",
     "jsqr": "^1.4.0",
     "postcss": "^8.5.35",

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import jsQR from 'jsqr';
+import { BarcodeDetector } from 'barcode-detector';
 import { db, type FoodItem } from '../lib/database';
 import { searchFoodByBarcode, calculateHealthRating, formatProductData } from '../utils/foodApi';
 
@@ -111,19 +112,31 @@ export default function FoodScanner() {
   const startBarcodeScanning = () => {
     console.log('Starting barcode scanning...');
     let scanCount = 0;
+    let detector: any = null;
+    
+    // Initialize BarcodeDetector for 1D/2D barcodes
+    try {
+      detector = new BarcodeDetector({ 
+        formats: ['qr_code', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'codabar', 'data_matrix', 'pdf417'] 
+      });
+      console.log('BarcodeDetector initialized successfully');
+    } catch (err) {
+      console.warn('BarcodeDetector not available, using jsQR only:', err);
+      detector = null;
+    }
     
     // Scan every 500ms
-    scanIntervalRef.current = setInterval(() => {
+    scanIntervalRef.current = setInterval(async () => {
       scanCount++;
       
       if (!canvasRef.current || !videoRef.current) {
-        console.log('Scan attempt', scanCount, '- Missing refs');
+        if (scanCount === 1) console.log('Scan attempt', scanCount, '- Missing refs');
         return;
       }
 
       const readyState = videoRef.current.readyState;
       if (readyState !== HTMLMediaElement.HAVE_ENOUGH_DATA) {
-        if (scanCount % 10 === 0) { // Log every 10 attempts to avoid spam
+        if (scanCount % 10 === 0) {
           console.log('Scan attempt', scanCount, '- Video not ready. ReadyState:', readyState);
         }
         return;
@@ -155,21 +168,44 @@ export default function FoodScanner() {
           console.log('Image data:', imageData.data.length, 'bytes');
         }
 
-        // Try to decode barcode - jsQR expects (data, width, height)
-        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+        let barcodeFound = null;
 
-        if (scanCount % 10 === 0) {
-          console.log('Scan attempt', scanCount, '- Decoded, code found:', !!code);
+        // Try BarcodeDetector first (supports 1D and 2D barcodes)
+        if (detector) {
+          try {
+            const detectedCodes = await detector.detect(canvasRef.current);
+            if (detectedCodes && detectedCodes.length > 0) {
+              barcodeFound = detectedCodes[0].rawValue;
+              console.log('✅ BarcodeDetector found:', detectedCodes[0].format, '=', barcodeFound);
+            }
+          } catch (err) {
+            if (scanCount === 1) console.log('BarcodeDetector error:', err);
+          }
         }
 
-        if (code && code.data) {
-          console.log('✅ BARCODE DETECTED:', code.data);
-          setDetectedBarcode(code.data);
-          setBarcode(code.data);
+        // If BarcodeDetector didn't find anything, try jsQR for QR codes
+        if (!barcodeFound) {
+          const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+          if (code && code.data) {
+            barcodeFound = code.data;
+            if (scanCount % 10 === 0 || barcodeFound) {
+              console.log('✅ jsQR found:', barcodeFound);
+            }
+          }
+        }
+
+        if (scanCount % 10 === 0 && !barcodeFound) {
+          console.log('Scan attempt', scanCount, '- Decoded, barcode found:', false);
+        }
+
+        if (barcodeFound) {
+          console.log('✅ BARCODE DETECTED:', barcodeFound);
+          setDetectedBarcode(barcodeFound);
+          setBarcode(barcodeFound);
           
           // Auto-search after detecting barcode
           setTimeout(() => {
-            handleBarcodeSubmit(code.data);
+            handleBarcodeSubmit(barcodeFound);
           }, 500);
         }
       } catch (err) {
