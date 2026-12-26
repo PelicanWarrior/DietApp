@@ -5,6 +5,7 @@ import { formatDateForDisplay } from '../utils/helpers';
 export default function Pantry() {
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const loadPantry = async () => {
     try {
@@ -44,7 +45,18 @@ export default function Pantry() {
     loadPantry();
   };
 
-
+  const getHealthRatingColor = (rating: string): string => {
+    switch (rating.toLowerCase()) {
+      case 'green':
+        return 'bg-green-100 text-green-800 border-green-300';
+      case 'amber':
+        return 'bg-amber-100 text-amber-800 border-amber-300';
+      case 'red':
+        return 'bg-red-100 text-red-800 border-red-300';
+      default:
+        return 'bg-gray-100 text-gray-800 border-gray-300';
+    }
+  };
 
   const isExpiringSoon = (expiryDate?: string) => {
     if (!expiryDate) return false;
@@ -75,72 +87,97 @@ export default function Pantry() {
             <p className="text-sm text-gray-400">Scan food items to add them here</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {pantryItems.map((item) => (
-              <div
-                key={item.id}
-                className={`border-l-4 rounded-lg p-4 ${
-                  isExpired(item.expiryDate)
-                    ? 'border-red-500 bg-red-50'
-                    : isExpiringSoon(item.expiryDate)
-                      ? 'border-amber-500 bg-amber-50'
-                      : 'border-blue-500 bg-blue-50'
-                }`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h3 className="font-semibold text-gray-900">{item.name}</h3>
-                    <p className="text-xs text-gray-600">Added: {formatDateForDisplay(item.addedDate)}</p>
-                  </div>
-                  <span className={`traffic-light-badge traffic-light-${item.healthRating}`}>
-                    {item.healthRating.toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 mb-3 text-sm">
-                  <div>
-                    <label className="text-gray-600">Quantity</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={item.quantity}
-                      onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value))}
-                      className="w-full px-2 py-1 border border-gray-300 rounded"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-gray-600">Expiry Date</label>
-                    <input
-                      type="date"
-                      value={item.expiryDate || ''}
-                      onChange={(e) => handleExpiryChange(item.id!, e.target.value)}
-                      className="w-full px-2 py-1 border border-gray-300 rounded"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-2 text-xs mb-2">
-                  {item.calories && (
-                    <span className="bg-white px-2 py-1 rounded">{item.calories} cal/100g</span>
-                  )}
-                  {item.protein && (
-                    <span className="bg-white px-2 py-1 rounded">Protein: {item.protein}g</span>
-                  )}
-                </div>
-
-                {isExpired(item.expiryDate) && (
-                  <p className="text-red-600 text-xs font-semibold mb-2">⚠️ EXPIRED</p>
-                )}
-                {isExpiringSoon(item.expiryDate) && !isExpired(item.expiryDate) && (
-                  <p className="text-amber-600 text-xs font-semibold mb-2">⚠️ EXPIRING SOON</p>
-                )}
-
+              <div key={item.id} className="border border-gray-200 rounded-lg overflow-hidden">
+                {/* Header - Always visible */}
                 <button
-                  onClick={() => handleRemove(item.id!)}
-                  className="w-full btn-secondary py-2 text-sm"
+                  onClick={() => setExpandedId(expandedId === item.id ? null : item.id!)}
+                  className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition"
                 >
-                  🗑️ Remove
+                  <div className="flex items-center gap-3 text-left flex-1">
+                    <div className={`w-6 h-6 rounded border-2 ${getHealthRatingColor(item.healthRating)}`}></div>
+                    <h3 className="font-semibold text-gray-900">{item.name}</h3>
+                  </div>
+                  <span className="text-xl transition-transform" style={{ transform: expandedId === item.id ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                    ▼
+                  </span>
                 </button>
+
+                {/* Expanded Details */}
+                {expandedId === item.id && (
+                  <div className="border-t border-gray-200 bg-gray-50 p-4 space-y-3">
+                    {/* Basic Info */}
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <label className="block text-gray-600 font-medium mb-1">Quantity</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={item.quantity}
+                          onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value))}
+                          className="w-full px-3 py-2 border border-gray-300 rounded"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-gray-600 font-medium mb-1">Expiry Date</label>
+                        <input
+                          type="date"
+                          value={item.expiryDate || ''}
+                          onChange={(e) => handleExpiryChange(item.id!, e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Nutrition Info */}
+                    <div>
+                      <p className="text-gray-600 font-medium mb-2 text-sm">📊 Nutrition (per 100g)</p>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {item.calories && (
+                          <div className="bg-white p-2 rounded border border-gray-200">
+                            <span className="text-gray-600">Calories:</span> <span className="font-semibold">{item.calories}</span>
+                          </div>
+                        )}
+                        {item.protein && (
+                          <div className="bg-white p-2 rounded border border-gray-200">
+                            <span className="text-gray-600">Protein:</span> <span className="font-semibold">{item.protein}g</span>
+                          </div>
+                        )}
+                        {item.carbs && (
+                          <div className="bg-white p-2 rounded border border-gray-200">
+                            <span className="text-gray-600">Carbs:</span> <span className="font-semibold">{item.carbs}g</span>
+                          </div>
+                        )}
+                        {item.fat && (
+                          <div className="bg-white p-2 rounded border border-gray-200">
+                            <span className="text-gray-600">Fat:</span> <span className="font-semibold">{item.fat}g</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Status */}
+                    <div>
+                      {isExpired(item.expiryDate) && (
+                        <p className="text-red-600 font-semibold text-sm mb-2">🚫 EXPIRED</p>
+                      )}
+                      {isExpiringSoon(item.expiryDate) && !isExpired(item.expiryDate) && (
+                        <p className="text-amber-600 font-semibold text-sm mb-2">⚠️ EXPIRING SOON</p>
+                      )}
+                      <p className="text-gray-600 text-xs">Added: {formatDateForDisplay(item.addedDate)}</p>
+                      <p className="text-gray-600 text-xs">Rating: <span className={`font-semibold ${item.healthRating === 'green' ? 'text-green-600' : item.healthRating === 'amber' ? 'text-amber-600' : 'text-red-600'}`}>{item.healthRating.toUpperCase()}</span></p>
+                    </div>
+
+                    {/* Remove Button */}
+                    <button
+                      onClick={() => handleRemove(item.id!)}
+                      className="w-full bg-red-50 hover:bg-red-100 text-red-700 py-2 px-3 rounded font-medium text-sm"
+                    >
+                      🗑️ Remove from Pantry
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
