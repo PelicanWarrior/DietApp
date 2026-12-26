@@ -60,8 +60,9 @@ export default function FoodScanner() {
         videoRef.current.srcObject = stream;
         setShowCamera(true);
       }
-    } catch {
-      setError('Camera not available');
+    } catch (err) {
+      setError('Camera not available. Please check permissions or enter barcode manually.');
+      console.error('Camera error:', err);
     }
   };
 
@@ -189,9 +190,19 @@ export default function FoodScanner() {
 
           <button
             type="button"
-            onClick={() => {
-              // This will be used when adding to pantry
-              window.dispatchEvent(new CustomEvent('addToPantry', { detail: currentFood }));
+            onClick={async () => {
+              try {
+                // Dispatch event for Pantry component to listen to
+                window.dispatchEvent(new CustomEvent('addToPantry', { detail: currentFood }));
+                setError('');
+                // Show feedback that it was added
+                alert(`✓ "${currentFood.name}" added to pantry!`);
+                setCurrentFood(null);
+                setBarcode('');
+              } catch (err) {
+                setError('Failed to add to pantry. Please try again.');
+                console.error(err);
+              }
             }}
             className="w-full btn-primary py-3"
           >

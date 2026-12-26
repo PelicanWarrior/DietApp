@@ -1,7 +1,7 @@
 {
   "name": "diet-health-tracker",
   "private": false,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "A comprehensive health and wellness tracking PWA with offline support",
   "author": "Your Name",

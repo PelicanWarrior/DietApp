@@ -1,19 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { db, type HealthMetricsData, type UserProfile } from '../lib/database';
 import { getCurrentDateString, formatDateForDisplay, imageToBase64 } from '../utils/helpers';
-import { getIdealBloodPressure, getBloodPressureCategory, getIdealWeightRange, getNormalPulseRange } from '../utils/healthCalculations';
+import { getBloodPressureCategory } from '../utils/healthCalculations';
 
 interface HealthMetricsProps {
   userProfile: UserProfile;
 }
 
-export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
+export default function HealthMetrics({ userProfile: _userProfile }: HealthMetricsProps) {
   const [metrics, setMetrics] = useState<Partial<HealthMetricsData>>({
     date: getCurrentDateString(),
   });
   const [savedMetrics, setSavedMetrics] = useState<HealthMetricsData[]>([]);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const historyRef = React.useRef<HTMLDivElement>(null);
 
   const loadMetrics = async () => {
@@ -72,133 +73,23 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
     setSuccessMessage('✓ Metrics saved successfully!');
     setTimeout(() => setSuccessMessage(null), 3000);
     
+    // Close the form
+    setShowForm(false);
+    
     // Scroll to history after a short delay to let the data load
     setTimeout(() => {
       historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 500);
   };
 
-  const idealBP = getIdealBloodPressure();
-  const weightRange = getIdealWeightRange(userProfile.height);
-  const pulseRange = getNormalPulseRange(userProfile.age);
-
   return (
     <div className="p-4 space-y-6 mt-4">
-      <div className="card">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">❤️ Health Metrics</h2>
-
-        {successMessage && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg mb-6">
-            {successMessage}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
-            <input
-              type="date"
-              name="date"
-              value={metrics.date}
-              onChange={handleInputChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Blood Pressure (Systolic) mmHg
-              </label>
-              <input
-                type="number"
-                name="bloodPressureSystolic"
-                value={metrics.bloodPressureSystolic || ''}
-                onChange={handleInputChange}
-                placeholder="e.g., 120"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              />
-              <p className="text-xs text-gray-500 mt-1">Ideal: {idealBP.systolic.min}-{idealBP.systolic.max}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Blood Pressure (Diastolic) mmHg
-              </label>
-              <input
-                type="number"
-                name="bloodPressureDiastolic"
-                value={metrics.bloodPressureDiastolic || ''}
-                onChange={handleInputChange}
-                placeholder="e.g., 80"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              />
-              <p className="text-xs text-gray-500 mt-1">Ideal: {idealBP.diastolic.min}-{idealBP.diastolic.max}</p>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Pulse (bpm)</label>
-            <input
-              type="number"
-              name="pulse"
-              value={metrics.pulse || ''}
-              onChange={handleInputChange}
-              placeholder="e.g., 72"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            />
-            <p className="text-xs text-gray-500 mt-1">Resting range: {pulseRange.resting.min}-{pulseRange.resting.max}</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Weight (kg)</label>
-            <input
-              type="number"
-              name="weight"
-              value={metrics.weight || ''}
-              onChange={handleInputChange}
-              placeholder="e.g., 75"
-              step="0.1"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            />
-            <p className="text-xs text-gray-500 mt-1">Ideal range: {weightRange.min}-{weightRange.max} kg</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Photo (Optional)</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              className="w-full"
-            />
-            {photoPreview && (
-              <img src={photoPreview} alt="Preview" className="mt-2 max-h-48 rounded-lg" />
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-            <textarea
-              name="notes"
-              value={metrics.notes || ''}
-              onChange={handleInputChange}
-              placeholder="Any additional notes..."
-              rows={3}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            />
-          </div>
-
-          <button type="submit" className="w-full btn-primary py-3 text-lg">
-            Save Metrics
-          </button>
-        </form>
-      </div>
-
+      {/* History Section - Show First */}
       <div className="card" ref={historyRef}>
-        <h3 className="text-xl font-bold text-gray-900 mb-4">📊 History</h3>
+        <h3 className="text-xl font-bold text-gray-900 mb-4">📊 Health History</h3>
         <div className="space-y-4">
           {savedMetrics.length === 0 ? (
-            <p className="text-gray-500">No metrics recorded yet</p>
+            <p className="text-gray-500">No metrics recorded yet. Click the ➕ button to add metrics.</p>
           ) : (
             savedMetrics.map((metric) => (
               <div key={metric.id} className="border border-gray-200 rounded-lg p-4 bg-gradient-to-br from-blue-50 to-transparent">
@@ -245,6 +136,128 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
           )}
         </div>
       </div>
+
+      {/* Add Metrics Button - Floating */}
+      <button
+        onClick={() => setShowForm(!showForm)}
+        className="fixed bottom-24 right-4 w-12 h-12 bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg font-bold text-xl hover:bg-blue-700 transition z-10"
+        title={showForm ? 'Close form' : 'Add metrics'}
+      >
+        {showForm ? '✕' : '➕'}
+      </button>
+
+      {/* Collapsible Form */}
+      {showForm && (
+        <div className="card">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-900">❤️ Add Metrics</h2>
+            <button
+              onClick={() => setShowForm(false)}
+              className="text-2xl text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+          </div>
+
+          {successMessage && (
+            <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg mb-6">
+              {successMessage}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
+              <input
+                type="date"
+                name="date"
+                value={metrics.date}
+                onChange={handleInputChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Blood Pressure (Systolic)</label>
+                <input
+                  type="number"
+                  name="bloodPressureSystolic"
+                  value={metrics.bloodPressureSystolic || ''}
+                  onChange={handleInputChange}
+                  placeholder="e.g., 120"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Blood Pressure (Diastolic)</label>
+                <input
+                  type="number"
+                  name="bloodPressureDiastolic"
+                  value={metrics.bloodPressureDiastolic || ''}
+                  onChange={handleInputChange}
+                  placeholder="e.g., 80"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Pulse (bpm)</label>
+              <input
+                type="number"
+                name="pulse"
+                value={metrics.pulse || ''}
+                onChange={handleInputChange}
+                placeholder="e.g., 72"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Weight (kg)</label>
+              <input
+                type="number"
+                name="weight"
+                value={metrics.weight || ''}
+                onChange={handleInputChange}
+                placeholder="e.g., 70"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                step="0.1"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">📸 Upload Photo</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+              {photoPreview && (
+                <img src={photoPreview} alt="Preview" className="mt-2 max-h-48 rounded-lg" />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+              <textarea
+                name="notes"
+                value={metrics.notes || ''}
+                onChange={handleInputChange}
+                placeholder="Any additional notes..."
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <button type="submit" className="w-full btn-primary py-3 text-lg">
+              Save Metrics
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
