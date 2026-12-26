@@ -39,7 +39,7 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
     setMetrics({
       ...metrics,
       [name]: name === 'bloodPressureSystolic' || name === 'bloodPressureDiastolic' || name === 'pulse' || name === 'weight'
-        ? parseFloat(value)
+        ? (value ? parseFloat(value) : undefined)
         : value,
     });
   };
@@ -196,33 +196,34 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
             savedMetrics.map((metric) => (
               <div key={metric.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
                 <p className="font-semibold text-gray-900">{formatDateForDisplay(metric.date)}</p>
-                <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                  {metric.bloodPressureSystolic && (
-                    <div>
-                      <span className="text-gray-600">BP: </span>
-                      <span className={`font-semibold ${
+                <div className="mt-3 space-y-2">
+                  {metric.bloodPressureSystolic !== undefined && metric.bloodPressureSystolic !== null && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-600">Blood Pressure:</span>
+                      <span className={`font-semibold text-lg ${
                         getBloodPressureCategory(metric.bloodPressureSystolic, metric.bloodPressureDiastolic || 0).color === 'green' ? 'text-green-600' :
                         getBloodPressureCategory(metric.bloodPressureSystolic, metric.bloodPressureDiastolic || 0).color === 'amber' ? 'text-amber-600' :
                         'text-red-600'
                       }`}>
-                        {metric.bloodPressureSystolic}/{metric.bloodPressureDiastolic}
+                        {metric.bloodPressureSystolic}/{metric.bloodPressureDiastolic || 0} mmHg
                       </span>
                     </div>
                   )}
-                  {metric.pulse && (
-                    <div>
-                      <span className="text-gray-600">Pulse: </span>
+                  {metric.pulse !== undefined && metric.pulse !== null && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-600">Pulse:</span>
                       <span className="font-semibold">{metric.pulse} bpm</span>
                     </div>
                   )}
-                  {metric.weight && (
-                    <div>
-                      <span className="text-gray-600">Weight: </span>
+                  {metric.weight !== undefined && metric.weight !== null && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-600">Weight:</span>
                       <span className="font-semibold">{metric.weight} kg</span>
                     </div>
                   )}
                 </div>
-                {metric.notes && <p className="text-gray-600 text-sm mt-2">{metric.notes}</p>}
+                {metric.notes && <p className="text-gray-600 text-sm mt-2">📝 {metric.notes}</p>}
+                {metric.photoUrl && <img src={metric.photoUrl} alt="Health metric" className="mt-2 max-h-32 rounded" />}
               </div>
             ))
           )}
