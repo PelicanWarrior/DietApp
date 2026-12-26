@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import jsQR from 'jsqr';
 import { db, type FoodItem } from '../lib/database';
 import { searchFoodByBarcode, calculateHealthRating, formatProductData } from '../utils/foodApi';
 
@@ -8,47 +9,27 @@ export default function FoodScanner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showCamera, setShowCamera] = useState(false);
+  const [detectedBarcode, setDetectedBarcode] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const scanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const handleBarcodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!barcode.trim()) return;
-
-    setLoading(true);
-    setError('');
-    setCurrentFood(null);
-
-    try {
-      // Check if already in cache
-      let foodItem = await db.getFoodItemByBarcode(barcode);
-
-      if (!foodItem) {
-        // Fetch from API
-        const product = await searchFoodByBarcode(barcode);
-        if (!product) {
-          setError('Food not found. Try another barcode.');
-          setLoading(false);
-          return;
-        }
-
-        // Calculate health rating
-        const healthRating = calculateHealthRating(product);
-        const formatted = formatProductData(product, healthRating);
-
-        // Save to cache
-        await db.addFoodItem(formatted);
-        foodItem = formatted;
-      }
-
-      setCurrentFood(foodItem);
-      setBarcode('');
-    } catch (err) {
-      setError('Error scanning barcode. Please try again.');
-      console.error(err);
-    } finally {
-      setLoading(false);
+  // Start barcode scanning when camera is opened
+  useEffect(() => {
+    if (showCamera && videoRef.current) {
+      startBarcodeScanning();
     }
+    return () => {
+      if (scanIntervalRef.current) {
+        clearInterval(scanIntervalRef.current);
+        scanIntervalRef.current = null;
+      }
+    };
+  }, [showCamera]);
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleBarcodeSubmit();
   };
 
   const startCamera = async () => {
@@ -106,18 +87,91 @@ export default function FoodScanner() {
   };
 
   const stopCamera = () => {
+    // Stop barcode scanning
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
+    }
+
+    // Stop camera stream
     if (videoRef.current && videoRef.current.srcObject) {
       (videoRef.current.srcObject as MediaStream).getTracks().forEach((track) => track.stop());
     }
     setShowCamera(false);
+    setDetectedBarcode('');
   };
 
-  const capturePhoto = async () => {
-    if (canvasRef.current && videoRef.current) {
-      const ctx = canvasRef.current.getContext('2d');
-      ctx?.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+  const startBarcodeScanning = () => {
+    console.log('Starting barcode scanning...');
+    
+    // Scan every 500ms
+    scanIntervalRef.current = setInterval(() => {
+      if (canvasRef.current && videoRef.current && videoRef.current.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        const ctx = canvasRef.current.getContext('2d');
+        if (!ctx) return;
 
-      setError('Barcode detection requires additional setup. Please enter barcode manually or upload image.');
+        // Draw video frame to canvas
+        canvasRef.current.width = videoRef.current.videoWidth;
+        canvasRef.current.height = videoRef.current.videoHeight;
+        ctx.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+
+        // Try to decode barcode
+        const imageData = ctx.getImageData(0, 0, canvasRef.current.width, canvasRef.current.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+        if (code && code.data) {
+          console.log('Barcode detected:', code.data);
+          setDetectedBarcode(code.data);
+          setBarcode(code.data);
+          
+          // Auto-search after detecting barcode
+          setTimeout(() => {
+            handleBarcodeSubmit(code.data);
+          }, 500);
+        }
+      }
+    }, 500);
+  };
+
+  const handleBarcodeSubmit = async (scannedCode?: string) => {
+    const codeToSearch = scannedCode || barcode;
+    
+    if (!codeToSearch.trim()) return;
+
+    setLoading(true);
+    setError('');
+    setCurrentFood(null);
+
+    try {
+      // Check if already in cache
+      let foodItem = await db.getFoodItemByBarcode(codeToSearch);
+
+      if (!foodItem) {
+        // Fetch from API
+        const product = await searchFoodByBarcode(codeToSearch);
+        if (!product) {
+          setError('Food not found. Try another barcode.');
+          setLoading(false);
+          return;
+        }
+
+        // Calculate health rating
+        const healthRating = calculateHealthRating(product);
+        const formatted = formatProductData(product, healthRating);
+
+        // Save to cache
+        await db.addFoodItem(formatted);
+        foodItem = formatted;
+      }
+
+      setCurrentFood(foodItem);
+      setBarcode('');
+      setDetectedBarcode('');
+    } catch (err) {
+      setError('Error scanning barcode. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -126,7 +180,7 @@ export default function FoodScanner() {
       <div className="card">
         <h2 className="text-2xl font-bold text-gray-900 mb-6">🍎 Food Scanner</h2>
 
-        <form onSubmit={handleBarcodeSubmit} className="space-y-3">
+        <form onSubmit={handleFormSubmit} className="space-y-3">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Barcode</label>
             <input
@@ -154,6 +208,9 @@ export default function FoodScanner() {
 
         {showCamera && (
           <div className="mt-4 space-y-2">
+            <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-sm text-blue-800">
+              📡 Scanning for barcodes... Point camera at a barcode
+            </div>
             <video
               ref={videoRef}
               autoPlay
@@ -161,13 +218,11 @@ export default function FoodScanner() {
               className="w-full border border-gray-300 rounded-lg"
             />
             <canvas ref={canvasRef} className="hidden" width={640} height={480} />
-            <button
-              type="button"
-              onClick={capturePhoto}
-              className="w-full btn-secondary py-2"
-            >
-              📸 Capture
-            </button>
+            {detectedBarcode && (
+              <div className="bg-green-100 border border-green-400 p-3 rounded-lg text-sm text-green-800">
+                ✅ Detected: {detectedBarcode}
+              </div>
+            )}
           </div>
         )}
 
