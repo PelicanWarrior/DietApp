@@ -221,7 +221,7 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
 
       {/* Collapsible Form */}
       {showForm && (
-        <div className="card" ref={formRef}>
+        <div className="card mb-20" ref={formRef}>
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-gray-900">❤️ {editingId ? 'Edit' : 'Add'} Metrics</h2>
             <button

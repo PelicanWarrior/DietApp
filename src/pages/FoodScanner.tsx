@@ -55,6 +55,7 @@ export default function FoodScanner() {
     try {
       console.log('Starting camera...');
       setError('');
+      setShowCamera(true); // Set this FIRST so the element renders
       
       const constraints = {
         video: { 
@@ -70,14 +71,17 @@ export default function FoodScanner() {
       
       console.log('Camera stream obtained:', stream);
       
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        console.log('Video element updated with stream');
-        setShowCamera(true);
-      } else {
-        console.error('Video ref not available');
-        setError('Camera element not ready. Please try again.');
-      }
+      // Wait a tick for React to render the video element
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          console.log('Video element updated with stream');
+        } else {
+          console.error('Video ref not available after render');
+          setError('Camera element not ready. Please try again.');
+          setShowCamera(false);
+        }
+      }, 0);
     } catch (err) {
       console.error('Camera error details:', err);
       let errorMsg = 'Camera not available. ';
@@ -97,6 +101,7 @@ export default function FoodScanner() {
       }
       
       setError(errorMsg);
+      setShowCamera(false);
     }
   };
 
