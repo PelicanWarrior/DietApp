@@ -56,8 +56,10 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
       notes: metrics.notes,
     };
 
+    console.log('Saving metrics:', data);
     await db.addHealthMetric(data);
     await loadMetrics();
+    console.log('Loaded metrics after save:', savedMetrics);
     setMetrics({ date: getCurrentDateString() });
     setPhotoPreview(null);
     
@@ -189,18 +191,18 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
 
       <div className="card" ref={historyRef}>
         <h3 className="text-xl font-bold text-gray-900 mb-4">📊 History</h3>
-        <div className="space-y-3">
+        <div className="space-y-4">
           {savedMetrics.length === 0 ? (
             <p className="text-gray-500">No metrics recorded yet</p>
           ) : (
             savedMetrics.map((metric) => (
-              <div key={metric.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
-                <p className="font-semibold text-gray-900">{formatDateForDisplay(metric.date)}</p>
+              <div key={metric.id} className="border border-gray-200 rounded-lg p-4 bg-gradient-to-br from-blue-50 to-transparent">
+                <p className="font-bold text-lg text-gray-900 mb-3">{formatDateForDisplay(metric.date)}</p>
                 <div className="mt-3 space-y-2">
                   {metric.bloodPressureSystolic !== undefined && metric.bloodPressureSystolic !== null && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-600">Blood Pressure:</span>
-                      <span className={`font-semibold text-lg ${
+                    <div className="flex justify-between items-center bg-white p-2 rounded">
+                      <span className="text-gray-700 font-medium">🩺 Blood Pressure:</span>
+                      <span className={`font-bold text-lg ${
                         getBloodPressureCategory(metric.bloodPressureSystolic, metric.bloodPressureDiastolic || 0).color === 'green' ? 'text-green-600' :
                         getBloodPressureCategory(metric.bloodPressureSystolic, metric.bloodPressureDiastolic || 0).color === 'amber' ? 'text-amber-600' :
                         'text-red-600'
@@ -210,20 +212,29 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
                     </div>
                   )}
                   {metric.pulse !== undefined && metric.pulse !== null && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-600">Pulse:</span>
-                      <span className="font-semibold">{metric.pulse} bpm</span>
+                    <div className="flex justify-between items-center bg-white p-2 rounded">
+                      <span className="text-gray-700 font-medium">❤️ Pulse:</span>
+                      <span className="font-bold text-lg text-blue-600">{metric.pulse} bpm</span>
                     </div>
                   )}
                   {metric.weight !== undefined && metric.weight !== null && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-600">Weight:</span>
-                      <span className="font-semibold">{metric.weight} kg</span>
+                    <div className="flex justify-between items-center bg-white p-2 rounded">
+                      <span className="text-gray-700 font-medium">⚖️ Weight:</span>
+                      <span className="font-bold text-lg text-purple-600">{metric.weight} kg</span>
+                    </div>
+                  )}
+                  {metric.notes && (
+                    <div className="bg-yellow-50 p-2 rounded border border-yellow-200">
+                      <p className="text-gray-700"><span className="font-medium">📝 Notes:</span> {metric.notes}</p>
+                    </div>
+                  )}
+                  {metric.photoUrl && (
+                    <div className="bg-white p-2 rounded">
+                      <p className="text-gray-700 font-medium mb-2">📸 Photo:</p>
+                      <img src={metric.photoUrl} alt="Health metric" className="max-h-40 rounded border border-gray-200" />
                     </div>
                   )}
                 </div>
-                {metric.notes && <p className="text-gray-600 text-sm mt-2">📝 {metric.notes}</p>}
-                {metric.photoUrl && <img src={metric.photoUrl} alt="Health metric" className="mt-2 max-h-32 rounded" />}
               </div>
             ))
           )}
