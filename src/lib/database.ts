@@ -144,7 +144,6 @@ class Database {
     const result = await this.db.put('userProfile', { ...profile, updatedAt: Date.now() });
     return result;
   }
-  }
 
   // Health Metrics
   async addHealthMetric(data: HealthMetricsData): Promise<number> {
