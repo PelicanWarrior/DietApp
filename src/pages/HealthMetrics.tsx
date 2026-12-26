@@ -13,6 +13,8 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
   });
   const [savedMetrics, setSavedMetrics] = useState<HealthMetricsData[]>([]);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const historyRef = React.useRef<HTMLDivElement>(null);
 
   const loadMetrics = async () => {
     const data = await db.getHealthMetrics(10);
@@ -55,9 +57,18 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
     };
 
     await db.addHealthMetric(data);
-    loadMetrics();
+    await loadMetrics();
     setMetrics({ date: getCurrentDateString() });
     setPhotoPreview(null);
+    
+    // Show success message
+    setSuccessMessage('✓ Metrics saved successfully!');
+    setTimeout(() => setSuccessMessage(null), 3000);
+    
+    // Scroll to history after a short delay to let the data load
+    setTimeout(() => {
+      historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 500);
   };
 
   const idealBP = getIdealBloodPressure();
@@ -68,6 +79,12 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
     <div className="p-4 space-y-6 mt-4">
       <div className="card">
         <h2 className="text-2xl font-bold text-gray-900 mb-6">❤️ Health Metrics</h2>
+
+        {successMessage && (
+          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg mb-6">
+            {successMessage}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -170,7 +187,7 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
         </form>
       </div>
 
-      <div className="card">
+      <div className="card" ref={historyRef}>
         <h3 className="text-xl font-bold text-gray-900 mb-4">📊 History</h3>
         <div className="space-y-3">
           {savedMetrics.length === 0 ? (
