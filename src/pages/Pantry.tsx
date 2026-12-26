@@ -7,33 +7,65 @@ export default function Pantry() {
   const [loading, setLoading] = useState(true);
 
   const loadPantry = async () => {
-    setLoading(true);
-    const items = await db.getPantryItems();
-    setPantryItems(items);
-    setLoading(false);
+    try {
+      console.log('Loading pantry items...');
+      setLoading(true);
+      const items = await db.getPantryItems();
+      console.log('Loaded pantry items:', items);
+      setPantryItems(items);
+      setLoading(false);
+    } catch (err) {
+      console.error('Error loading pantry:', err);
+      alert(`Error loading pantry: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     loadPantry();
 
     const handleAddToPantry = async (event: Event) => {
-      const customEvent = event as CustomEvent;
-      const foodItem = customEvent.detail;
+      try {
+        console.log('Pantry received addToPantry event');
+        const customEvent = event as CustomEvent;
+        const foodItem = customEvent.detail;
+        
+        console.log('Food item from event:', foodItem);
 
-      const pantryItem: PantryItem = {
-        ...foodItem,
-        quantity: 1,
-        addedDate: new Date().toISOString().split('T')[0],
-      };
+        if (!foodItem || !foodItem.barcode) {
+          console.error('Invalid food item:', foodItem);
+          alert('Error: Invalid food item data');
+          return;
+        }
 
-      await db.addToPantry(pantryItem);
-      loadPantry();
+        const pantryItem: PantryItem = {
+          ...foodItem,
+          quantity: 1,
+          addedDate: new Date().toISOString().split('T')[0],
+        };
 
-      alert(`${foodItem.name} added to pantry!`);
+        console.log('Adding to pantry:', pantryItem);
+        const result = await db.addToPantry(pantryItem);
+        console.log('Database result:', result);
+        
+        // Reload pantry items
+        await loadPantry();
+        console.log('Pantry reloaded');
+
+        alert(`✓ "${foodItem.name}" added to pantry!`);
+      } catch (err) {
+        console.error('Error adding to pantry:', err);
+        alert(`Error adding to pantry: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      }
     };
 
     window.addEventListener('addToPantry', handleAddToPantry);
-    return () => window.removeEventListener('addToPantry', handleAddToPantry);
+    console.log('Pantry event listener registered');
+    
+    return () => {
+      window.removeEventListener('addToPantry', handleAddToPantry);
+      console.log('Pantry event listener removed');
+    };
   }, []);
 
   const handleQuantityChange = async (id: number, quantity: number) => {
@@ -89,7 +121,7 @@ export default function Pantry() {
           <div className="space-y-3">
             {pantryItems.map((item) => (
               <div
-                key={item.pantryId}
+                key={item.id}
                 className={`border-l-4 rounded-lg p-4 ${
                   isExpired(item.expiryDate)
                     ? 'border-red-500 bg-red-50'
@@ -115,7 +147,7 @@ export default function Pantry() {
                       type="number"
                       min="1"
                       value={item.quantity}
-                      onChange={(e) => handleQuantityChange(item.pantryId!, parseInt(e.target.value))}
+                      onChange={(e) => handleQuantityChange(item.id!, parseInt(e.target.value))}
                       className="w-full px-2 py-1 border border-gray-300 rounded"
                     />
                   </div>
@@ -124,7 +156,7 @@ export default function Pantry() {
                     <input
                       type="date"
                       value={item.expiryDate || ''}
-                      onChange={(e) => handleExpiryChange(item.pantryId!, e.target.value)}
+                      onChange={(e) => handleExpiryChange(item.id!, e.target.value)}
                       className="w-full px-2 py-1 border border-gray-300 rounded"
                     />
                   </div>
@@ -147,7 +179,7 @@ export default function Pantry() {
                 )}
 
                 <button
-                  onClick={() => handleRemove(item.pantryId!)}
+                  onClick={() => handleRemove(item.id!)}
                   className="w-full btn-secondary py-2 text-sm"
                 >
                   🗑️ Remove

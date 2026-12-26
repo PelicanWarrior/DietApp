@@ -53,16 +53,50 @@ export default function FoodScanner() {
 
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
+      console.log('Starting camera...');
+      setError('');
+      
+      const constraints = {
+        video: { 
+          facingMode: 'environment',
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      };
+      
+      console.log('Requesting camera with constraints:', constraints);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      
+      console.log('Camera stream obtained:', stream);
+      
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        console.log('Video element updated with stream');
         setShowCamera(true);
+      } else {
+        console.error('Video ref not available');
+        setError('Camera element not ready. Please try again.');
       }
     } catch (err) {
-      setError('Camera not available. Please check permissions or enter barcode manually.');
-      console.error('Camera error:', err);
+      console.error('Camera error details:', err);
+      let errorMsg = 'Camera not available. ';
+      
+      if (err instanceof DOMException) {
+        if (err.name === 'NotAllowedError') {
+          errorMsg += 'Permission denied. Please allow camera access in browser settings.';
+        } else if (err.name === 'NotFoundError') {
+          errorMsg += 'No camera device found on this device.';
+        } else if (err.name === 'NotReadableError') {
+          errorMsg += 'Camera is in use by another app. Close other apps and try again.';
+        } else {
+          errorMsg += err.message;
+        }
+      } else {
+        errorMsg += 'Please enter barcode manually.';
+      }
+      
+      setError(errorMsg);
     }
   };
 
@@ -192,16 +226,25 @@ export default function FoodScanner() {
             type="button"
             onClick={async () => {
               try {
-                // Dispatch event for Pantry component to listen to
-                window.dispatchEvent(new CustomEvent('addToPantry', { detail: currentFood }));
+                console.log('Add to Pantry clicked for:', currentFood.name);
+                console.log('Dispatching event with detail:', currentFood);
+                
+                // Create and dispatch event
+                const event = new CustomEvent('addToPantry', { 
+                  detail: currentFood,
+                  bubbles: true
+                });
+                
+                window.dispatchEvent(event);
+                console.log('Event dispatched successfully');
+                
                 setError('');
-                // Show feedback that it was added
-                alert(`✓ "${currentFood.name}" added to pantry!`);
                 setCurrentFood(null);
                 setBarcode('');
+                
               } catch (err) {
+                console.error('Error in Add to Pantry:', err);
                 setError('Failed to add to pantry. Please try again.');
-                console.error(err);
               }
             }}
             className="w-full btn-primary py-3"

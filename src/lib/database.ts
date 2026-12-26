@@ -26,7 +26,6 @@ export interface FoodItem {
 }
 
 export interface PantryItem extends FoodItem {
-  pantryId?: number;
   quantity: number;
   expiryDate?: string;
   addedDate: string;
@@ -86,11 +85,14 @@ class Database {
   private db: IDBPDatabase<DietAppDB> | null = null;
 
   async init(): Promise<void> {
+    console.log('Initializing database...');
     this.db = await openDB<DietAppDB>('diet-app-db', 1, {
       upgrade(db) {
+        console.log('Database upgrade starting...');
         // User Profile
         if (!db.objectStoreNames.contains('userProfile')) {
           db.createObjectStore('userProfile', { keyPath: 'id' });
+          console.log('Created userProfile store');
         }
 
         // Health Metrics
@@ -100,6 +102,7 @@ class Database {
             autoIncrement: true,
           });
           healthStore.createIndex('by-date', 'date');
+          console.log('Created healthMetrics store');
         }
 
         // Food Items Cache
@@ -109,6 +112,7 @@ class Database {
             autoIncrement: true,
           });
           foodStore.createIndex('by-barcode', 'barcode', { unique: false });
+          console.log('Created foodItems store');
         }
 
         // Pantry
@@ -118,6 +122,7 @@ class Database {
             autoIncrement: true,
           });
           pantryStore.createIndex('by-date', 'addedDate');
+          console.log('Created pantry store');
         }
 
         // Exercise Logs
@@ -127,9 +132,13 @@ class Database {
             autoIncrement: true,
           });
           exerciseStore.createIndex('by-date', 'date');
+          console.log('Created exerciseLogs store');
         }
+        
+        console.log('Database upgrade complete');
       },
     });
+    console.log('Database initialized successfully');
   }
 
   // User Profile
