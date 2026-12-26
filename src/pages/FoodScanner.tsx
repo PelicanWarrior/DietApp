@@ -17,7 +17,14 @@ export default function FoodScanner() {
   // Start barcode scanning when camera is opened
   useEffect(() => {
     if (showCamera && videoRef.current) {
-      startBarcodeScanning();
+      console.log('useEffect: Camera shown, starting scan in 500ms...');
+      // Wait for video to fully load before starting scan
+      const timer = setTimeout(() => {
+        console.log('useEffect: Starting barcode scanning now');
+        startBarcodeScanning();
+      }, 500);
+      
+      return () => clearTimeout(timer);
     }
     return () => {
       if (scanIntervalRef.current) {
@@ -103,24 +110,60 @@ export default function FoodScanner() {
 
   const startBarcodeScanning = () => {
     console.log('Starting barcode scanning...');
+    let scanCount = 0;
     
     // Scan every 500ms
     scanIntervalRef.current = setInterval(() => {
-      if (canvasRef.current && videoRef.current && videoRef.current.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
-        const ctx = canvasRef.current.getContext('2d');
-        if (!ctx) return;
+      scanCount++;
+      
+      if (!canvasRef.current || !videoRef.current) {
+        console.log('Scan attempt', scanCount, '- Missing refs');
+        return;
+      }
 
-        // Draw video frame to canvas
+      const readyState = videoRef.current.readyState;
+      if (readyState !== HTMLMediaElement.HAVE_ENOUGH_DATA) {
+        if (scanCount % 10 === 0) { // Log every 10 attempts to avoid spam
+          console.log('Scan attempt', scanCount, '- Video not ready. ReadyState:', readyState);
+        }
+        return;
+      }
+
+      try {
+        const ctx = canvasRef.current.getContext('2d');
+        if (!ctx) {
+          console.error('Could not get canvas context');
+          return;
+        }
+
+        // Set canvas size to match video
         canvasRef.current.width = videoRef.current.videoWidth;
         canvasRef.current.height = videoRef.current.videoHeight;
+
+        if (scanCount === 1) {
+          console.log('Canvas dimensions:', canvasRef.current.width, 'x', canvasRef.current.height);
+          console.log('Video dimensions:', videoRef.current.videoWidth, 'x', videoRef.current.videoHeight);
+        }
+
+        // Draw video frame to canvas
         ctx.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
 
-        // Try to decode barcode
+        // Get image data
         const imageData = ctx.getImageData(0, 0, canvasRef.current.width, canvasRef.current.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        
+        if (scanCount === 1) {
+          console.log('Image data:', imageData.data.length, 'bytes');
+        }
+
+        // Try to decode barcode - jsQR expects (data, width, height)
+        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+
+        if (scanCount % 10 === 0) {
+          console.log('Scan attempt', scanCount, '- Decoded, code found:', !!code);
+        }
 
         if (code && code.data) {
-          console.log('Barcode detected:', code.data);
+          console.log('✅ BARCODE DETECTED:', code.data);
           setDetectedBarcode(code.data);
           setBarcode(code.data);
           
@@ -129,6 +172,8 @@ export default function FoodScanner() {
             handleBarcodeSubmit(code.data);
           }, 500);
         }
+      } catch (err) {
+        console.error('Error during barcode scan:', err);
       }
     }, 500);
   };
@@ -215,9 +260,25 @@ export default function FoodScanner() {
               ref={videoRef}
               autoPlay
               playsInline
-              className="w-full border border-gray-300 rounded-lg"
+              muted
+              className="w-full border border-gray-300 rounded-lg bg-black"
+              style={{ aspectRatio: '16/9' }}
             />
             <canvas ref={canvasRef} className="hidden" width={640} height={480} />
+            <button
+              type="button"
+              onClick={() => {
+                if (videoRef.current) {
+                  console.log('Manual scan button clicked');
+                  console.log('Video width:', videoRef.current.videoWidth);
+                  console.log('Video height:', videoRef.current.videoHeight);
+                  console.log('Video readyState:', videoRef.current.readyState);
+                }
+              }}
+              className="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 px-3 rounded font-medium text-sm"
+            >
+              🔍 Debug: Check Video Status
+            </button>
             {detectedBarcode && (
               <div className="bg-green-100 border border-green-400 p-3 rounded-lg text-sm text-green-800">
                 ✅ Detected: {detectedBarcode}
