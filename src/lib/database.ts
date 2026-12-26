@@ -168,6 +168,17 @@ class Database {
     return (await index?.getAll(date)) || [];
   }
 
+  async deleteHealthMetric(id: number): Promise<void> {
+    return this.db?.delete('healthMetrics', id);
+  }
+
+  async updateHealthMetric(id: number, updates: Partial<HealthMetricsData>): Promise<void> {
+    const item = await this.db?.get('healthMetrics', id);
+    if (item) {
+      await this.db?.put('healthMetrics', { ...item, ...updates });
+    }
+  }
+
   // Food Items Cache
   async addFoodItem(item: FoodItem): Promise<number> {
     return this.db?.add('foodItems', item) as Promise<number>;

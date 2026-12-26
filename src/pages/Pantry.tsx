@@ -23,49 +23,6 @@ export default function Pantry() {
 
   useEffect(() => {
     loadPantry();
-
-    const handleAddToPantry = async (event: Event) => {
-      try {
-        console.log('Pantry received addToPantry event');
-        const customEvent = event as CustomEvent;
-        const foodItem = customEvent.detail;
-        
-        console.log('Food item from event:', foodItem);
-
-        if (!foodItem || !foodItem.barcode) {
-          console.error('Invalid food item:', foodItem);
-          alert('Error: Invalid food item data');
-          return;
-        }
-
-        const pantryItem: PantryItem = {
-          ...foodItem,
-          quantity: 1,
-          addedDate: new Date().toISOString().split('T')[0],
-        };
-
-        console.log('Adding to pantry:', pantryItem);
-        const result = await db.addToPantry(pantryItem);
-        console.log('Database result:', result);
-        
-        // Reload pantry items
-        await loadPantry();
-        console.log('Pantry reloaded');
-
-        alert(`✓ "${foodItem.name}" added to pantry!`);
-      } catch (err) {
-        console.error('Error adding to pantry:', err);
-        alert(`Error adding to pantry: ${err instanceof Error ? err.message : 'Unknown error'}`);
-      }
-    };
-
-    window.addEventListener('addToPantry', handleAddToPantry);
-    console.log('Pantry event listener registered');
-    
-    return () => {
-      window.removeEventListener('addToPantry', handleAddToPantry);
-      console.log('Pantry event listener removed');
-    };
   }, []);
 
   const handleQuantityChange = async (id: number, quantity: number) => {

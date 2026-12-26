@@ -15,7 +15,9 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const historyRef = React.useRef<HTMLDivElement>(null);
+  const formRef = React.useRef<HTMLDivElement>(null);
 
   const loadMetrics = async () => {
     const data = await db.getHealthMetrics(10);
@@ -49,6 +51,7 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const data: HealthMetricsData = {
+      id: editingId || undefined,
       date: metrics.date || getCurrentDateString(),
       bloodPressureSystolic: metrics.bloodPressureSystolic,
       bloodPressureDiastolic: metrics.bloodPressureDiastolic,
@@ -58,28 +61,82 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
       notes: metrics.notes,
     };
 
-    console.log('Saving metrics:', data);
-    const saveResult = await db.addHealthMetric(data);
-    console.log('Save result:', saveResult);
+    try {
+      if (editingId) {
+        // Update existing
+        console.log('Updating metrics:', data);
+        await db.updateHealthMetric(editingId, data);
+        console.log('Metrics updated');
+        setSuccessMessage('✓ Metrics updated successfully!');
+      } else {
+        // Add new
+        console.log('Saving metrics:', data);
+        const saveResult = await db.addHealthMetric(data);
+        console.log('Save result:', saveResult);
+        setSuccessMessage('✓ Metrics saved successfully!');
+      }
+      
+      // Reload metrics from database
+      const updated = await db.getHealthMetrics(10);
+      console.log('Metrics after save:', updated);
+      setSavedMetrics(updated);
+      setMetrics({ date: getCurrentDateString() });
+      setPhotoPreview(null);
+      setEditingId(null);
+      
+      setTimeout(() => setSuccessMessage(null), 3000);
+      
+      // Close the form
+      setShowForm(false);
+      
+      // Scroll to history after a short delay to let the data load
+      setTimeout(() => {
+        historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 500);
+    } catch (err) {
+      console.error('Error saving metrics:', err);
+      setSuccessMessage('❌ Error saving metrics. Please try again.');
+      setTimeout(() => setSuccessMessage(null), 3000);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (confirm('Are you sure you want to delete this entry?')) {
+      try {
+        console.log('Deleting metric:', id);
+        await db.deleteHealthMetric(id);
+        console.log('Metric deleted');
+        
+        // Reload metrics
+        const updated = await db.getHealthMetrics(10);
+        setSavedMetrics(updated);
+        setSuccessMessage('✓ Entry deleted successfully!');
+        setTimeout(() => setSuccessMessage(null), 3000);
+      } catch (err) {
+        console.error('Error deleting metric:', err);
+        alert('Error deleting entry. Please try again.');
+      }
+    }
+  };
+
+  const handleEdit = (metric: HealthMetricsData) => {
+    setMetrics({
+      date: metric.date,
+      bloodPressureSystolic: metric.bloodPressureSystolic,
+      bloodPressureDiastolic: metric.bloodPressureDiastolic,
+      pulse: metric.pulse,
+      weight: metric.weight,
+      photoUrl: metric.photoUrl,
+      notes: metric.notes,
+    });
+    setPhotoPreview(metric.photoUrl || null);
+    setEditingId(metric.id!);
+    setShowForm(true);
     
-    // Reload metrics from database
-    const updated = await db.getHealthMetrics(10);
-    console.log('Metrics after save:', updated);
-    setSavedMetrics(updated);
-    setMetrics({ date: getCurrentDateString() });
-    setPhotoPreview(null);
-    
-    // Show success message
-    setSuccessMessage('✓ Metrics saved successfully!');
-    setTimeout(() => setSuccessMessage(null), 3000);
-    
-    // Close the form
-    setShowForm(false);
-    
-    // Scroll to history after a short delay to let the data load
+    // Scroll to form
     setTimeout(() => {
-      historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 500);
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
   };
 
   return (
@@ -131,6 +188,22 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
                     </div>
                   )}
                 </div>
+                
+                {/* Edit and Delete Buttons */}
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={() => handleEdit(metric)}
+                    className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 py-2 px-3 rounded font-medium flex items-center justify-center gap-2"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(metric.id!)}
+                    className="flex-1 bg-red-50 hover:bg-red-100 text-red-700 py-2 px-3 rounded font-medium flex items-center justify-center gap-2"
+                  >
+                    🗑️ Delete
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -148,11 +221,16 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
 
       {/* Collapsible Form */}
       {showForm && (
-        <div className="card">
+        <div className="card" ref={formRef}>
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">❤️ Add Metrics</h2>
+            <h2 className="text-2xl font-bold text-gray-900">❤️ {editingId ? 'Edit' : 'Add'} Metrics</h2>
             <button
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                setShowForm(false);
+                setEditingId(null);
+                setMetrics({ date: getCurrentDateString() });
+                setPhotoPreview(null);
+              }}
               className="text-2xl text-gray-400 hover:text-gray-600"
             >
               ✕
@@ -252,8 +330,8 @@ export default function HealthMetrics({ userProfile: _userProfile }: HealthMetri
               />
             </div>
 
-            <button type="submit" className="w-full btn-primary py-3 text-lg">
-              Save Metrics
+            <button type="submit" className="w-full btn-primary py-3 text-lg font-semibold">
+              {editingId ? '💾 Update Metrics' : '✅ Save Metrics'}
             </button>
           </form>
         </div>
