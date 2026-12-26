@@ -141,8 +141,9 @@ class Database {
     if (!this.db) {
       throw new Error('Database not initialized. Call db.init() first.');
     }
-    const result = await this.db.put('userProfile', { ...profile, updatedAt: Date.now() }, 1);
+    const result = await this.db.put('userProfile', { ...profile, updatedAt: Date.now() });
     return result;
+  }
   }
 
   // Health Metrics
