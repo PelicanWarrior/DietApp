@@ -18,6 +18,7 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
 
   const loadMetrics = async () => {
     const data = await db.getHealthMetrics(10);
+    console.log('Loaded metrics from DB:', data);
     setSavedMetrics(data);
   };
 
@@ -57,9 +58,13 @@ export default function HealthMetrics({ userProfile }: HealthMetricsProps) {
     };
 
     console.log('Saving metrics:', data);
-    await db.addHealthMetric(data);
-    await loadMetrics();
-    console.log('Loaded metrics after save:', savedMetrics);
+    const saveResult = await db.addHealthMetric(data);
+    console.log('Save result:', saveResult);
+    
+    // Reload metrics from database
+    const updated = await db.getHealthMetrics(10);
+    console.log('Metrics after save:', updated);
+    setSavedMetrics(updated);
     setMetrics({ date: getCurrentDateString() });
     setPhotoPreview(null);
     
