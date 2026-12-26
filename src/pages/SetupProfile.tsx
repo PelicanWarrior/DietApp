@@ -19,6 +19,8 @@ export default function SetupProfile({ onProfileCreated, existingProfile }: Setu
     }
   );
 
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [newCondition, setNewCondition] = useState('');
   const [newMedication, setNewMedication] = useState('');
 
@@ -66,21 +68,32 @@ export default function SetupProfile({ onProfileCreated, existingProfile }: Setu
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const profile: UserProfile = {
-      id: 1,
-      age: formData.age || 30,
-      weight: formData.weight || 75,
-      height: formData.height || 175,
-      gender: (formData.gender as any) || 'male',
-      activityLevel: (formData.activityLevel as any) || 'moderate',
-      medicalConditions: formData.medicalConditions || [],
-      medications: formData.medications || [],
-      createdAt: existingProfile?.createdAt || Date.now(),
-      updatedAt: Date.now(),
-    };
+    setLoading(true);
+    setError(null);
 
-    await db.saveUserProfile(profile);
-    onProfileCreated(profile);
+    try {
+      const profile: UserProfile = {
+        id: 1,
+        age: formData.age || 30,
+        weight: formData.weight || 75,
+        height: formData.height || 175,
+        gender: (formData.gender as any) || 'male',
+        activityLevel: (formData.activityLevel as any) || 'moderate',
+        medicalConditions: formData.medicalConditions || [],
+        medications: formData.medications || [],
+        createdAt: existingProfile?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      await db.saveUserProfile(profile);
+      onProfileCreated(profile);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to save profile. Please try again.';
+      setError(errorMessage);
+      console.error('Profile creation error:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -93,6 +106,12 @@ export default function SetupProfile({ onProfileCreated, existingProfile }: Setu
           <p className="text-gray-600 mb-6">Help us understand your health better</p>
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {error && (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
+                <p className="font-semibold">Error</p>
+                <p>{error}</p>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Age</label>
@@ -233,9 +252,17 @@ export default function SetupProfile({ onProfileCreated, existingProfile }: Setu
 
             <button
               type="submit"
-              className="w-full btn-primary text-lg py-3 mt-8"
+              disabled={loading}
+              className="w-full btn-primary text-lg py-3 mt-8 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {existingProfile ? 'Update Profile' : 'Create Profile'}
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="inline-block animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
+                  Saving...
+                </span>
+              ) : (
+                existingProfile ? 'Update Profile' : 'Create Profile'
+              )}
             </button>
           </form>
         </div>

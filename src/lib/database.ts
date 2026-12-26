@@ -138,7 +138,11 @@ class Database {
   }
 
   async saveUserProfile(profile: UserProfile): Promise<number> {
-    return this.db?.put('userProfile', { ...profile, updatedAt: Date.now() }, 1) as Promise<number>;
+    if (!this.db) {
+      throw new Error('Database not initialized. Call db.init() first.');
+    }
+    const result = await this.db.put('userProfile', { ...profile, updatedAt: Date.now() }, 1);
+    return result;
   }
 
   // Health Metrics
